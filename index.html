@@ -1,0 +1,1437 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/open-dyslexic@1.0.3/open-dyslexic-regular.min.css" />
+  <title>Revisão — Estudos Hub</title>
+  <style>
+    :root {
+      --bg: #111110;
+      --surface: #1a1a18;
+      --surface-2: #242420;
+      --border: #30302b;
+      --text: #f5f3ec;
+      --muted: #9a988e;
+      --accent: #e5a93c;
+      --ok: #34c77b;
+      --ok-bg: #11261a;
+      --err: #ef5b5b;
+      --err-bg: #2a1415;
+      --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+      --font-scale: 1;
+      --opt-a: #3b82f6;
+      --opt-b: #e5a93c;
+      --opt-c: #10b981;
+      --opt-d: #f97316;
+    }
+
+    body[data-theme="light"] {
+      --bg: #f4f1ea; --surface: #ffffff; --surface-2: #eae6dc;
+      --border: #d8d2c4; --text: #161614; --muted: #66635a;
+      --ok-bg: #e7f8ef; --err-bg: #fdecec;
+    }
+    body[data-theme="hc"] {
+      --bg: #000000; --surface: #0a0a0a; --surface-2: #161616;
+      --border: #ffffff; --text: #ffffff; --muted: #e5e5e5;
+      --accent: #ffe600; --ok: #00ff88; --ok-bg: #002412;
+      --err: #ff4d4d; --err-bg: #2b0000;
+    }
+    body[data-theme="hc"] .card,
+    body[data-theme="hc"] .opt,
+    body[data-theme="hc"] .swipe-card { border-width: 2.5px; }
+
+    body[data-dyslexia="on"] {
+      --font-body: "OpenDyslexic", "OpenDyslexicRegular", "Comic Sans MS", Verdana, sans-serif;
+      letter-spacing: 0.04em;
+      word-spacing: 0.14em;
+    }
+    body[data-dyslexia="on"] .question,
+    body[data-dyslexia="on"] .opt,
+    body[data-dyslexia="on"] .fb-text { line-height: 1.5; }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: var(--font-body);
+      overscroll-behavior: none;
+      touch-action: pan-y;
+    }
+
+    .app {
+      max-width: 460px;
+      height: 100dvh;
+      margin: 0 auto;
+      padding: max(14px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .pull-zone {
+      display: flex; flex-direction: column; align-items: center;
+      padding: 2px 2px 4px; cursor: pointer; user-select: none;
+    }
+    .handle { width: 40px; height: 4px; border-radius: 99px; background: var(--border); margin-bottom: 10px; }
+    .topbar { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .counter {
+      font-size: calc(1.08rem * var(--font-scale));
+      font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+    }
+    .counter span { color: var(--muted); font-weight: 500; }
+
+    .meta-right { display: flex; align-items: center; gap: 8px; }
+    .diff-pill {
+      font-size: 0.8rem; font-weight: 700; padding: 4px 10px;
+      border-radius: 99px; background: var(--surface-2); color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .diff-pill[data-diff="Fácil"]   { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+    .diff-pill[data-diff="Médio"]   { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+    .diff-pill[data-diff="Difícil"] { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, transparent); }
+
+    .icon-btn {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+      cursor: pointer; font-size: 0.95rem; font-weight: 700;
+    }
+
+    .progress-track { width: 100%; height: 4px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 9px; }
+    .progress-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.25s ease; }
+
+    .stage { position: relative; height: 100%; min-height: 0; }
+
+    .question-view {
+      height: 100%;
+      display: grid;
+      grid-template-rows: 1fr 56%;
+      gap: 12px;
+    }
+    .question-view.hidden { display: none; }
+    .question-view.swipe-only-active { grid-template-rows: 1fr; }
+    .question-view.swipe-only-active .options { display: none; }
+    .question-view.code-full-active { grid-template-rows: 1fr; }
+    .question-view.code-full-active .card { display: none; }
+    .options.code-full-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .code-editor-shell {
+      display: flex; flex-direction: column;
+      flex: 1 1 auto; min-height: 0;
+      background: #0d0e11; border: 1.5px solid var(--border);
+      border-radius: 20px; overflow: hidden;
+    }
+    .code-editor-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 16px; border-bottom: 1px solid #22252e;
+      font-size: 0.84rem; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.05em; flex-shrink: 0;
+    }
+    .code-editor-head .found-pill {
+      color: var(--accent); background: rgba(229,169,60,0.14);
+      padding: 4px 10px; border-radius: 99px; font-size: 0.82rem;
+    }
+    .code-editor-lines {
+      flex: 1; display: flex; flex-direction: column; justify-content: flex-start;
+      padding: 14px 8px; gap: 6px; overflow-y: auto; overflow-x: hidden;
+    }
+    .inline-bug-fix {
+      display: none;
+      padding: 16px 18px;
+      border-radius: 18px;
+      background: var(--ok-bg);
+      border: 2px solid color-mix(in srgb, var(--ok) 60%, transparent);
+      font-size: calc(1.06rem * var(--font-scale));
+      line-height: 1.42;
+      flex-shrink: 0;
+    }
+    .inline-bug-fix.show { display: block; }
+    .inline-bug-fix pre, .fb-fix-code {
+      margin: 8px 0 0;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #09140e;
+      border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent);
+      color: #a7f3d0;
+      font-family: "SF Mono", Consolas, monospace;
+      font-size: calc(0.98rem * var(--font-scale));
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .fb-fix-wrap { display: none; margin-top: 4px; }
+    .fb-fix-wrap.show { display: block; }
+    .fb-fix-label { font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ok); }
+    .code-line-btn {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-left: 3px solid transparent;
+      color: #f4f7fb;
+      border-radius: 8px;
+      padding: 12px 10px;
+      font-family: "SF Mono", Consolas, "Cascadia Code", monospace;
+      font-size: calc(clamp(0.98rem, 4.1vw, 1.2rem) * var(--font-scale));
+      line-height: 1.42;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow: hidden;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .code-line-btn:hover { background: rgba(255,255,255,0.05); }
+    .code-line-btn:active { background: rgba(229,169,60,0.14); border-left-color: var(--accent); }
+    .code-line-btn.found-bug {
+      border-left-color: var(--ok); background: var(--ok-bg); color: #d6ffe9;
+    }
+    .code-line-btn .ln {
+      flex: 0 0 22px;
+      text-align: right;
+      color: #5b6273;
+      font-size: 0.85em;
+      font-weight: 700;
+      user-select: none;
+      padding-top: 2px;
+    }
+    .code-line-btn code {
+      flex: 1;
+      min-width: 0;
+      font-family: inherit;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    body[data-theme="light"] .code-editor-shell { background: #181a20; }
+    body[data-theme="light"] .code-line-btn { background: transparent; color: #f4f6f9; }
+
+    .card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px 20px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      overflow: hidden;
+      min-height: 0;
+      transition: transform 0.2s cubic-bezier(.22,1,.36,1), border-color 0.15s ease;
+    }
+    .card.bool-swipeable { cursor: grab; user-select: none; touch-action: none; }
+    .card.bool-swipeable.dragging { transition: none; cursor: grabbing; }
+
+    .swipe-stamp {
+      position: absolute; top: 16px; padding: 5px 12px;
+      border-radius: 10px; font-weight: 800; font-size: 0.95rem;
+      letter-spacing: 0.06em; opacity: 0; pointer-events: none;
+      transition: opacity 0.1s ease; z-index: 5;
+    }
+    .swipe-stamp.yes { right: 16px; color: var(--ok); border: 2px solid var(--ok); background: var(--ok-bg); }
+    .swipe-stamp.no  { left: 16px; color: var(--err); border: 2px solid var(--err); background: var(--err-bg); }
+    .bool-cue {
+      margin-top: 10px; font-size: 0.82rem; color: var(--muted);
+      display: none; justify-content: space-between; font-weight: 600; flex-shrink: 0;
+    }
+    .card.bool-swipeable .bool-cue { display: flex; }
+
+    .topic-label {
+      font-size: 0.84rem; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); font-weight: 700;
+      padding-bottom: 12px; margin-bottom: 12px;
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+      flex-shrink: 0;
+    }
+    .card-body { flex: 1; display: flex; flex-direction: column; justify-content: center; overflow-y: auto; gap: 10px; }
+    .question {
+      margin: 0;
+      font-size: calc(1.58rem * var(--font-scale));
+      line-height: 1.32;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .code-snippet {
+      display: none;
+      margin: 0; padding: 12px 14px; border-radius: 12px;
+      background: #0b0c0e; border: 1px solid var(--border);
+      color: #e6edf3; font-family: "SF Mono", Consolas, monospace;
+      font-size: calc(0.95rem * var(--font-scale)); line-height: 1.45;
+      overflow-x: auto; white-space: pre;
+    }
+    .code-snippet.show { display: block; }
+
+    .options {
+      display: grid;
+      grid-template-columns: 1fr;
+      grid-template-rows: repeat(4, 1fr);
+      gap: 9px;
+      height: 100%;
+      min-height: 0;
+    }
+    .options.bool-grid { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+
+    .opt {
+      position: relative;
+      display: flex; flex-direction: row; align-items: center; gap: 14px;
+      text-align: left; width: 100%; height: 100%;
+      background: var(--surface); border: 2px solid var(--border); color: var(--text);
+      border-radius: 16px; padding: 10px 16px;
+      font-family: inherit; font-size: calc(1.24rem * var(--font-scale));
+      line-height: 1.24; font-weight: 600; cursor: pointer; overflow: hidden;
+      transition: transform 0.08s ease, border-color 0.12s ease;
+    }
+    .opt:active { transform: scale(0.98); }
+    .opt .badge {
+      display: inline-grid; place-items: center;
+      width: 36px; height: 36px; border-radius: 10px;
+      font-weight: 800; font-size: 1rem;
+      background: var(--surface-2); border: 1.5px solid var(--border); flex-shrink: 0;
+    }
+    .opt .opt-txt {
+      flex: 1; display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden; margin: 0;
+    }
+    .opt[data-k="A"] { border-color: color-mix(in srgb, var(--opt-a) 45%, var(--border)); }
+    .opt[data-k="A"] .badge { color: var(--opt-a); border-color: color-mix(in srgb, var(--opt-a) 60%, transparent); }
+    .opt[data-k="B"] { border-color: color-mix(in srgb, var(--opt-b) 45%, var(--border)); }
+    .opt[data-k="B"] .badge { color: var(--opt-b); border-color: color-mix(in srgb, var(--opt-b) 60%, transparent); }
+    .opt[data-k="C"] { border-color: color-mix(in srgb, var(--opt-c) 45%, var(--border)); }
+    .opt[data-k="C"] .badge { color: var(--opt-c); border-color: color-mix(in srgb, var(--opt-c) 60%, transparent); }
+    .opt[data-k="D"] { border-color: color-mix(in srgb, var(--opt-d) 45%, var(--border)); }
+    .opt[data-k="D"] .badge { color: var(--opt-d); border-color: color-mix(in srgb, var(--opt-d) 60%, transparent); }
+
+    .opt.bool-opt {
+      align-items: center; justify-content: center; text-align: center;
+      font-size: calc(1.48rem * var(--font-scale)); font-weight: 800;
+    }
+    .opt.bool-opt[data-k="Sim"] { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+    .opt.bool-opt[data-k="Não"] { border-color: color-mix(in srgb, var(--err) 45%, var(--border)); }
+
+    /* Feedback full-card (swipe L/R = next, swipe UP = flag for PC deep-dive) */
+    .feedback-stage { display: none; height: 100%; position: relative; align-items: stretch; }
+    .feedback-stage.show { display: flex; }
+
+    .swipe-card {
+      width: 100%; height: 100%; border-radius: 24px;
+      padding: 26px 22px 20px; border: 2px solid var(--border);
+      display: flex; flex-direction: column; justify-content: space-between;
+      user-select: none; touch-action: none; cursor: grab;
+      will-change: transform, opacity;
+      transition: transform 0.24s cubic-bezier(.22,1,.36,1), opacity 0.22s ease;
+    }
+    .swipe-card.dragging { transition: none; cursor: grabbing; }
+    .swipe-card.ok  { background: var(--ok-bg); border-color: color-mix(in srgb, var(--ok) 60%, transparent); }
+    .swipe-card.err { background: var(--err-bg); border-color: color-mix(in srgb, var(--err) 60%, transparent); }
+
+    .fb-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .fb-status { font-size: calc(1.32rem * var(--font-scale)); font-weight: 800; letter-spacing: -0.02em; }
+    .swipe-card.ok .fb-status  { color: var(--ok); }
+    .swipe-card.err .fb-status { color: var(--err); }
+
+    .fb-interval {
+      font-size: 0.82rem; font-weight: 700; color: var(--muted);
+      background: rgba(0,0,0,0.22); padding: 5px 11px; border-radius: 99px;
+    }
+    .fb-body { flex: 1; display: flex; flex-direction: column; justify-content: center; overflow-y: auto; padding: 14px 0; gap: 10px; }
+    .fb-text {
+      margin: 0;
+      font-size: calc(1.64rem * var(--font-scale));
+      line-height: 1.38; font-weight: 600; letter-spacing: -0.015em;
+    }
+    .fb-flag-badge {
+      display: none; font-size: 0.85rem; font-weight: 700; color: var(--accent);
+      background: rgba(229,169,60,0.14); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+      padding: 6px 12px; border-radius: 10px; align-self: flex-start;
+    }
+    .fb-flag-badge.show { display: inline-block; }
+
+    .swipe-cue {
+      text-align: center; font-size: 0.84rem; font-weight: 600; color: var(--muted);
+      padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+    }
+
+    /* Drawer */
+    .backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease; z-index: 20;
+    }
+    .backdrop.open { opacity: 1; pointer-events: auto; }
+
+    .drawer {
+      position: fixed; top: 0; left: 50%; transform: translate(-50%, -105%);
+      width: min(460px, 100vw); max-height: 86dvh; overflow-y: auto;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      border-radius: 0 0 22px 22px;
+      padding: max(18px, env(safe-area-inset-top)) 18px 22px;
+      transition: transform 0.24s cubic-bezier(.22,1,.36,1); z-index: 30;
+    }
+    .drawer.open { transform: translate(-50%, 0); }
+    .drawer h2 { font-size: 0.82rem; margin: 14px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .drawer h2:first-child { margin-top: 0; }
+
+    .queue-scroll { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow-y: auto; }
+    .q-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 9px 12px; border-radius: 10px; background: var(--surface-2);
+      font-size: 0.9rem; cursor: pointer; border: 1.5px solid transparent;
+    }
+    .q-row.selected { border-color: var(--accent); }
+    .q-row .rem { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+    .controls-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .chip {
+      padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-family: inherit;
+      font-size: 0.86rem; font-weight: 600; cursor: pointer;
+    }
+    .chip.active { background: var(--accent); color: #111; border-color: var(--accent); }
+
+    .heatmap {
+      display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; margin-top: 6px;
+    }
+    .hm-cell {
+      aspect-ratio: 1; border-radius: 4px; background: var(--surface-2);
+    }
+    .hm-cell.l1 { background: color-mix(in srgb, var(--ok) 35%, var(--surface-2)); }
+    .hm-cell.l2 { background: color-mix(in srgb, var(--ok) 68%, var(--surface-2)); }
+    .hm-cell.l3 { background: var(--ok); }
+    .rust-note { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+
+    .combo-pill {
+      display: none; font-size: 0.78rem; font-weight: 800; padding: 4px 9px;
+      border-radius: 99px; background: rgba(229,169,60,0.18); color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+    }
+    .combo-pill.show { display: inline-block; }
+
+    .streak-bar {
+      display: flex; justify-content: space-between; gap: 8px;
+      background: var(--surface-2); border-radius: 12px; padding: 10px 12px;
+      font-size: 0.88rem; font-weight: 700; margin-bottom: 10px;
+    }
+    .gh-input {
+      width: 100%; padding: 9px 11px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-family: inherit; font-size: 0.84rem; margin-bottom: 8px;
+    }
+
+    /* Weekly Check-in Slider Card */
+    .checkin-stage {
+      display: none; height: 100%; flex-direction: column; justify-content: space-between;
+      background: var(--surface); border: 2px solid var(--accent); border-radius: 24px;
+      padding: 24px 20px;
+    }
+    .checkin-stage.show { display: flex; }
+    .slider-group { margin: 14px 0; }
+    .slider-label {
+      display: flex; justify-content: space-between; font-size: calc(1rem * var(--font-scale));
+      font-weight: 700; margin-bottom: 8px;
+    }
+    .slider-label span { color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; cursor: pointer; }
+    .slider-ends { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); }
+    .stars-row { display: flex; gap: 8px; }
+    .star-btn {
+      font-size: 1.65rem; background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--muted); border-radius: 10px; width: 46px; height: 44px; cursor: pointer;
+    }
+    .star-btn.lit { color: var(--accent); border-color: var(--accent); background: rgba(229,169,60,0.14); }
+  </style>
+</head>
+<body data-theme="dark">
+  <div class="backdrop" id="backdrop" onclick="toggleDrawer(false)"></div>
+
+  <aside class="drawer" id="drawer">
+    <h2>Modo de estudo</h2>
+    <div class="controls-row" style="margin-bottom:8px">
+      <button class="chip active" id="modeBusBtn" onclick="setSessionMode('bus')">Ponto de Ônibus</button>
+      <button class="chip" id="modeCodeBtn" onclick="setSessionMode('code')">Só Código</button>
+      <button class="chip" id="modeExamBtn" onclick="setSessionMode('exam')">Pré-Prova</button>
+      <button class="chip" onclick="openCheckin()">Check-in Semanal</button>
+    </div>
+    <div class="queue-scroll" id="queueList"></div>
+
+    <h2>Controles & Extras</h2>
+    <div class="controls-row">
+      <button class="chip active" id="modeSwipeBtn" onclick="setInputMode('swipe')">Só Arrastar</button>
+      <button class="chip" id="modeBtnBtn" onclick="setInputMode('buttons')">Só Botões</button>
+      <button class="chip" id="audioBtn" onclick="toggleAudio()">Áudio: Off</button>
+      <button class="chip" id="soundBtn" onclick="toggleSound()">Som/Haptic: On</button>
+    </div>
+
+    <h2>Texto e acessibilidade</h2>
+    <div class="controls-row" style="margin-bottom:8px">
+      <button class="chip" onclick="adjustScale(-0.1)">A−</button>
+      <button class="chip" onclick="adjustScale(0)">Padrão</button>
+      <button class="chip" onclick="adjustScale(0.12)">A+</button>
+      <button class="chip" onclick="adjustScale(0.24)">A++</button>
+    </div>
+    <div class="controls-row">
+      <button class="chip active" data-t="dark" onclick="setTheme('dark')">Escuro</button>
+      <button class="chip" data-t="light" onclick="setTheme('light')">Claro</button>
+      <button class="chip" data-t="hc" onclick="setTheme('hc')">Alto Contraste</button>
+      <button class="chip" id="dyslexiaBtn" onclick="toggleDyslexia()">Fonte Dislexia</button>
+    </div>
+
+    <h2>Consistência & Ofensiva</h2>
+    <div class="streak-bar" id="streakBar">
+      <span>Ofensiva: <strong id="streakVal">0d</strong></span>
+      <span>Congelamentos: <strong id="freezeVal">0</strong></span>
+    </div>
+    <div class="heatmap" id="heatmap"></div>
+    <div class="rust-note" id="rustNote"></div>
+
+    <h2>iPhone · GitHub Privado (PC desligado)</h2>
+    <input class="gh-input" type="password" id="ghTokenInput" placeholder="Cole seu GitHub Token (só repo estudos-hub)" />
+    <div class="controls-row">
+      <button class="chip" onclick="saveGhToken()">Salvar Token</button>
+      <button class="chip" onclick="syncFromGitHub()">Sincronizar Agora</button>
+    </div>
+    <div class="rust-note" id="ghStatus"></div>
+
+    <button class="chip" style="width:100%;margin-top:14px" onclick="toggleDrawer(false)">Fechar</button>
+  </aside>
+
+  <div class="app">
+    <div class="pull-zone" onclick="toggleDrawer(true)">
+      <div class="handle"></div>
+      <div class="topbar">
+        <div class="counter" id="counter">1 <span>de 10</span></div>
+        <div class="meta-right">
+          <span class="combo-pill" id="comboPill">3x</span>
+          <span class="diff-pill" id="diffPill" data-diff="Fácil">Fácil</span>
+          <button class="icon-btn" onclick="event.stopPropagation(); toggleDrawer(true)" aria-label="Ajustes">Aa</button>
+        </div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    </div>
+
+    <main class="stage">
+      <div class="question-view" id="questionView">
+        <section class="card" id="questionCard">
+          <span class="swipe-stamp no" id="stampNo">NÃO</span>
+          <span class="swipe-stamp yes" id="stampYes">SIM</span>
+          <div class="topic-label" id="topicLabel">Conectividade</div>
+          <div class="card-body">
+            <p class="question" id="questionText">Carregando...</p>
+            <pre class="code-snippet" id="codeSnippet"></pre>
+          </div>
+          <div class="bool-cue"><span>← Não</span><span>Sim →</span></div>
+        </section>
+        <section class="options" id="optionsWrap"></section>
+      </div>
+
+      <div class="feedback-stage" id="feedbackStage">
+        <article class="swipe-card" id="swipeCard">
+          <span class="swipe-stamp no" id="fbStampLeft" style="color:var(--accent);border-color:var(--accent);background:rgba(229,169,60,0.16)">REVISAR NO PC</span>
+          <span class="swipe-stamp yes" id="fbStampRight">PRÓXIMA</span>
+          <div class="fb-top">
+            <span class="fb-status" id="fbStatus">Acertou</span>
+            <span class="fb-interval" id="fbInterval">Volta em 4 dias</span>
+          </div>
+          <div class="fb-body">
+            <p class="fb-text" id="fbText"></p>
+            <div class="fb-fix-wrap" id="fbFixWrap">
+              <div class="fb-fix-label">Como ficaria certo:</div>
+              <pre class="fb-fix-code" id="fbFixCode"></pre>
+            </div>
+            <span class="fb-flag-badge" id="fbFlagBadge">Marcado para revisar no PC</span>
+          </div>
+          <div class="swipe-cue">← Explicar no PC · Próxima →</div>
+        </article>
+      </div>
+
+      <!-- Weekly adaptive calibration card (stars + sliders + critique) -->
+      <section class="checkin-stage" id="checkinStage">
+        <div style="overflow-y:auto;padding-right:2px">
+          <div class="topic-label">Auto-Calibrador Semanal</div>
+          <div class="slider-group" style="margin-top:4px">
+            <div class="slider-label">Nota geral da semana <span id="starVal">4/5</span></div>
+            <div class="stars-row" id="starsRow">
+              <button class="star-btn lit" data-s="1" onclick="pickStars(1)">★</button>
+              <button class="star-btn lit" data-s="2" onclick="pickStars(2)">★</button>
+              <button class="star-btn lit" data-s="3" onclick="pickStars(3)">★</button>
+              <button class="star-btn lit" data-s="4" onclick="pickStars(4)">★</button>
+              <button class="star-btn" data-s="5" onclick="pickStars(5)">★</button>
+            </div>
+          </div>
+          <div class="slider-group">
+            <div class="slider-label">Ritmo <span id="paceVal">Automático</span></div>
+            <div class="controls-row">
+              <button class="chip" data-pace="light" onclick="pickPace('light')">Leve</button>
+              <button class="chip active" data-pace="auto" onclick="pickPace('auto')">Automático</button>
+              <button class="chip" data-pace="unlimited" onclick="pickPace('unlimited')">Sem Limite</button>
+            </div>
+          </div>
+          <div class="slider-group">
+            <div class="slider-label">Volume de cards <span id="volVal">Auto</span></div>
+            <input type="range" id="volSlider" min="-2" max="2" step="1" value="0" oninput="updateCheckinLabels()" />
+            <div class="slider-ends"><span>Bem menos</span><span>Auto</span><span>Bem mais</span></div>
+          </div>
+          <div class="slider-group">
+            <div class="slider-label">Dificuldade <span id="diffVal">Na medida</span></div>
+            <input type="range" id="diffSlider" min="-2" max="2" step="1" value="0" oninput="updateCheckinLabels()" />
+            <div class="slider-ends"><span>Muito fácil</span><span>Na medida</span><span>Muito difícil</span></div>
+          </div>
+          <div class="slider-group">
+            <div class="slider-label">Mix Código vs Teoria</div>
+            <div class="controls-row">
+              <button class="chip" data-cr="mais_codigo" onclick="pickCodeRatio('mais_codigo')">Mais código</button>
+              <button class="chip active" data-cr="equilibrado" onclick="pickCodeRatio('equilibrado')">Equilibrado</button>
+              <button class="chip" data-cr="mais_teoria" onclick="pickCodeRatio('mais_teoria')">Mais teoria</button>
+            </div>
+          </div>
+          <div class="slider-group">
+            <div class="slider-label">Explicações</div>
+            <div class="controls-row">
+              <button class="chip active" data-fl="curto" onclick="pickFbLen('curto')">Curtas</button>
+              <button class="chip" data-fl="medio" onclick="pickFbLen('medio')">Médias</button>
+              <button class="chip" data-fl="detalhado" onclick="pickFbLen('detalhado')">Detalhadas</button>
+            </div>
+          </div>
+          <div class="slider-group">
+            <div class="slider-label">Crítica ou ajuste (opcional)</div>
+            <input class="gh-input" type="text" id="checkinNote" placeholder="Ex: quero códigos maiores em C, menos teoria..." />
+          </div>
+        </div>
+        <div class="options bool-grid" style="height:60px;flex-shrink:0">
+          <button class="opt bool-opt" data-k="Não" onclick="closeCheckin()">Depois</button>
+          <button class="opt bool-opt" data-k="Sim" onclick="saveCheckin()">Salvar</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const MOCK_CARDS = [
+      {
+        id: "demo-1", topic: "conectividade-em-sistemas-ciberfisicos", difficulty: "Médio", type: "mcq",
+        question: "No protocolo FTP, qual é a função da porta TCP 20?",
+        correct: "A",
+        options: { A: "Fluxo de dados do arquivo", B: "Canal de controle e comandos", C: "Criptografia TLS da sessão", D: "Resolução DNS do servidor" },
+        feedback: {
+          A: "A porta 20 carrega o fluxo de dados no modo ativo, enquanto a porta 21 mantém o canal de controle aberto.",
+          B: "Você inverteu: no FTP a porta 20 é de fluxo de dados. Quem cuida do canal de controle é a porta 21.",
+          C: "O FTP clássico não criptografa por padrão (isso exige FTPS ou SFTP). A porta 20 transfere os dados.",
+          D: "DNS usa a porta 53 (UDP). No FTP, guarde a dupla: porta 20 = dados, porta 21 = controle."
+        }
+      },
+      {
+        id: "demo-2", topic: "programacao-imperativa", difficulty: "Difícil", type: "code_bug",
+        question: "C · Ache os 2 erros no código",
+        correct: ["2", "5"],
+        options: {
+          "1": "int v[3] = {10, 20, 30};",
+          "2": "for (int i = 0; i <= 3; i++)",
+          "3": "  printf(\"%d\\n\", v[i]);",
+          "4": "int *p = malloc(sizeof(int));",
+          "5": "free(p); printf(\"%d\", *p);"
+        },
+        feedback: {
+          "1": "Linha 1 está certa: array de 3 inteiros (índices 0, 1 e 2).",
+          "2": "Muito bem! i <= 3 acessa v[3] (fora do vetor). Como o vetor tem 3 itens (0, 1, 2), o loop precisa parar antes de 3.",
+          "3": "Linha 3 está certa: o printf imprime v[i] normalmente quando i está no intervalo válido.",
+          "4": "Linha 4 está certa: malloc(sizeof(int)) aloca 1 inteiro na heap.",
+          "5": "Muito bem! Ler *p depois de free(p) é use-after-free. Imprima antes de liberar e zere o ponteiro depois."
+        },
+        fix_by_line: {
+          "2": "for (int i = 0; i < 3; i++)",
+          "5": "printf(\"%d\", *p); free(p); p = NULL;"
+        },
+        fixed_code: "for (int i = 0; i < 3; i++)\n...\nprintf(\"%d\", *p);\nfree(p); p = NULL;"
+      },
+      {
+        id: "demo-3", topic: "programacao-imperativa", difficulty: "Difícil", type: "bool",
+        question: "Em C, chamar free(ptr) muda automaticamente o valor de ptr para NULL?",
+        correct: "Não",
+        options: { "Sim": "Sim", "Não": "Não" },
+        feedback: {
+          "Sim": "free(ptr) devolve o bloco à heap, mas ptr continua apontando pro endereço antigo (dangling pointer). Sempre faça ptr = NULL.",
+          "Não": "free(ptr) libera a memória na heap sem zerar o ponteiro. Fazer ptr = NULL evita bugs de use-after-free."
+        }
+      },
+      {
+        id: "demo-4", topic: "arquitetura-de-banco-de-dados", difficulty: "Médio", type: "mcq",
+        question: "O que a 3ª Forma Normal (3FN) elimina em uma tabela já na 2FN?",
+        correct: "B",
+        options: { A: "Atributos multivalorados", B: "Dependências transitivas", C: "Chaves estrangeiras (FK)", D: "Valores NULL opcionais" },
+        feedback: {
+          A: "Atributos multivalorados são resolvidos lá na 1FN. Na 3FN o foco é dependência transitiva (A → B → C).",
+          B: "Na 3FN todo atributo não-chave depende só da chave primária, nunca de outro atributo não-chave.",
+          C: "Chaves estrangeiras conectam tabelas normalizadas — a 3FN não elimina FKs.",
+          D: "NULL em colunas opcionais é permitido em todas as formas normais."
+        }
+      },
+      {
+        id: "demo-5", topic: "conectividade-em-sistemas-ciberfisicos", difficulty: "Fácil", type: "mcq",
+        question: "Por que jogos online em tempo real preferem UDP em vez de TCP?",
+        correct: "C",
+        options: { A: "Entrega ordenada garantida", B: "Criptografia nativa no pacote", C: "Sem atraso de retransmissão", D: "TCP não aceita vários players" },
+        feedback: {
+          A: "Entrega ordenada garantida é do TCP. O UDP abre mão disso justamente para não travar esperando pacote perdido.",
+          B: "Nenhum dos dois criptografa nativamente (quem faz isso é TLS/DTLS). O ganho do UDP é latência baixa.",
+          C: "Em tempo real, retransmitir pacote velho atrasa toda a fila. O UDP descarta o perdido e segue com o estado mais novo.",
+          D: "TCP suporta milhares de conexões simultâneas. O problema dele em tempo real é o bloqueio por retransmissão."
+        }
+      },
+      {
+        id: "demo-6", topic: "resolucao-de-problemas-de-natureza-discreta", difficulty: "Fácil", type: "bool",
+        question: "Na indução matemática, basta provar o passo indutivo P(k) → P(k+1) sem provar o caso base?",
+        correct: "Não",
+        options: { "Sim": "Sim", "Não": "Não" },
+        feedback: {
+          "Sim": "Sem o caso base nenhum dominó cai para iniciar a cadeia — você consegue 'provar' absurdos como n = n + 1.",
+          "Não": "O passo indutivo garante que um dominó derruba o próximo, mas só o caso base derruba o primeiro."
+        }
+      },
+      {
+        id: "demo-7", topic: "raciocinio-algoritmico", difficulty: "Médio", type: "code",
+        question: "O que esse código Python imprime?",
+        code: "a = [1, 2]\nb = a\nb.append(3)\nprint(len(a))",
+        correct: "C",
+        options: { A: "2", B: "Erro de tipo", C: "3", D: "None" },
+        feedback: {
+          A: "b = a não copia a lista — ambas apontam para o mesmo objeto na memória. Para copiar, use a.copy() ou a[:].",
+          B: "O código é 100% válido em Python.",
+          C: "Exato! Em Python, atribuição de lista copia só a referência, então b.append(3) altera a também.",
+          D: "append() retorna None, mas o print imprime len(a), que virou 3."
+        }
+      },
+      {
+        id: "demo-8", topic: "arquitetura-de-banco-de-dados", difficulty: "Médio", type: "code_bug",
+        question: "Toque na linha que faz esta query SQL falhar:",
+        correct: "3",
+        options: {
+          "1": "SELECT curso, COUNT(*)",
+          "2": "FROM alunos",
+          "3": "WHERE COUNT(*) > 5",
+          "4": "GROUP BY curso;"
+        },
+        feedback: {
+          "1": "Linha 1 está certa: SELECT com coluna agrupada e função COUNT(*) é totalmente válido.",
+          "2": "Linha 2 está certa: FROM alunos define a tabela normalmente.",
+          "3": "Muito bem! WHERE filtra linhas antes do agrupamento — filtros em agregações (COUNT, SUM, AVG) precisam ir no HAVING após o GROUP BY.",
+          "4": "Linha 4 está certa: GROUP BY curso agrupa os registros corretamente."
+        },
+        fixed_code: "SELECT curso, COUNT(*)\nFROM alunos\nGROUP BY curso\nHAVING COUNT(*) > 5;"
+      }
+    ];
+
+    let adaptiveTarget = 12;
+    let combo = 0;
+    let calPace = 'auto';
+    let calCodeRatio = 'equilibrado';
+    let calFbLen = 'curto';
+    let calStars = 4;
+    const GH_REPO = 'DanielGodriNeto/estudos-hub';
+    let allPool = [];
+    let cards = [];
+    let activeCard = null;
+    let activeOptMap = {}; // shuffled letter -> original letter
+    let foundBugLines = new Set();
+    let doneCount = 0;
+    let totalBatch = 0;
+    let firstTryOk = 0;
+    let missedTopics = [];
+    let cardShownAt = Date.now();
+    let inFeedback = false;
+    let inSummary = false;
+    let serverStats = { by_topic: {}, activity: {} };
+
+    let selectedTopic = "";
+    let sessionMode = "bus"; // 'bus' (10 by urgency) | 'exam' (all in topic, grade 0-10)
+    let inputMode = localStorage.getItem('lh_input_mode') || 'swipe';
+    let audioOn = localStorage.getItem('lh_audio') === 'on';
+    let soundOn = localStorage.getItem('lh_sound') !== 'off';
+
+    // Subtle WebAudio + Haptics
+    let audioCtx = null;
+    function playCue(ok) {
+      if (!soundOn) return;
+      if (navigator.vibrate) navigator.vibrate(ok ? (combo >= 3 ? [15, 25, 25] : 18) : [35, 30, 35]);
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = ok ? Math.min(920, 520 + combo * 45) : 220;
+        gain.gain.setValueAtTime(0.055, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.13);
+      } catch {}
+    }
+
+    function speakCard(c) {
+      if (!audioOn || !('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const parts = [c.question];
+      if (c.type !== 'bool') {
+        Object.entries(activeOptMap).forEach(([shownKey, origKey]) => {
+          parts.push(`Opção ${shownKey}: ${c.options[origKey]}`);
+        });
+      }
+      const utt = new SpeechSynthesisUtterance(parts.join('. '));
+      utt.lang = 'pt-BR';
+      utt.rate = 1.08;
+      window.speechSynthesis.speak(utt);
+    }
+
+    async function loadDeck(appendMore = false) {
+      let fetched = [];
+      try {
+        const qs = new URLSearchParams();
+        if (selectedTopic) qs.set('topic', selectedTopic);
+        if (sessionMode === 'exam') qs.set('pre_exam', '1');
+        if (sessionMode === 'code') qs.set('code_only', '1');
+        const res = await fetch('/api/srs/due?' + qs.toString());
+        if (res.ok) {
+          const data = await res.json();
+          serverStats = data.stats || serverStats;
+          if (serverStats.adaptive_target) adaptiveTarget = serverStats.adaptive_target;
+          if (serverStats.tuning) {
+            calPace = serverStats.tuning.pace_mode || 'auto';
+            calCodeRatio = serverStats.tuning.code_ratio || 'equilibrado';
+          }
+          fetched = (data.due || []).filter(c => c.options && Object.keys(c.options).length >= 2);
+          localStorage.setItem('lh_cached_cards', JSON.stringify(fetched));
+          localStorage.setItem('lh_cached_stats', JSON.stringify(serverStats));
+        }
+      } catch {
+        fetched = JSON.parse(localStorage.getItem('lh_cached_cards') || '[]');
+        serverStats = JSON.parse(localStorage.getItem('lh_cached_stats') || '{"by_topic":{},"activity":{}}');
+      }
+
+      if (!fetched.length) {
+        fetched = MOCK_CARDS.filter(c => (!selectedTopic || c.topic === selectedTopic) && (sessionMode !== 'code' || c.type === 'code' || c.type === 'code_bug'));
+      }
+      allPool = fetched.map(c => ({ ...c, missedOnce: false, difficulty: c.difficulty || (c.reps > 2 ? 'Fácil' : c.lapses > 0 ? 'Difícil' : 'Médio') }));
+
+      const sliceSize = (sessionMode === 'exam' || calPace === 'unlimited')
+        ? allPool.length
+        : Math.min(Math.max(1, adaptiveTarget), allPool.length);
+      cards = allPool.splice(0, sliceSize);
+      if (!appendMore) {
+        doneCount = 0; firstTryOk = 0; missedTopics = [];
+      }
+      totalBatch = doneCount + cards.length;
+      renderHeatmap();
+      if (serverStats.checkin_due && !appendMore) {
+        openCheckin();
+      } else {
+        renderCard();
+      }
+    }
+
+    function continueNextBatch() {
+      const nextSlice = allPool.splice(0, Math.min(10, allPool.length));
+      if (!nextSlice.length) {
+        loadDeck(false);
+        return;
+      }
+      cards = nextSlice;
+      totalBatch = doneCount + cards.length;
+      inSummary = false;
+      renderCard();
+    }
+
+    // Pull-down from top
+    let pullStartY = 0;
+    document.querySelector('.pull-zone').addEventListener('touchstart', e => { pullStartY = e.touches[0].clientY; }, { passive: true });
+    document.querySelector('.pull-zone').addEventListener('touchend', e => { if (e.changedTouches[0].clientY - pullStartY > 45) toggleDrawer(true); }, { passive: true });
+
+    // Question card swipe (Sim/Não & Summary)
+    const questionCard = document.getElementById('questionCard');
+    const stampYes = document.getElementById('stampYes');
+    const stampNo = document.getElementById('stampNo');
+    let qDrag = false, qStartX = 0, qCurX = 0;
+
+    questionCard.addEventListener('pointerdown', e => {
+      if (inputMode !== 'swipe') return;
+      const canSwipe = !inFeedback && (inSummary || (cards.length && cards[0].type === 'bool'));
+      if (!canSwipe) return;
+      qDrag = true; qStartX = e.clientX; qCurX = 0;
+      questionCard.classList.add('dragging');
+      questionCard.setPointerCapture(e.pointerId);
+    });
+    questionCard.addEventListener('pointermove', e => {
+      if (!qDrag) return;
+      qCurX = e.clientX - qStartX;
+      questionCard.style.transform = `translate3d(${qCurX}px, 0, 0) rotate(${qCurX * 0.04}deg)`;
+      const ratio = Math.min(1, Math.abs(qCurX) / 85);
+      stampYes.style.opacity = qCurX > 15 ? ratio : 0;
+      stampNo.style.opacity = qCurX < -15 ? ratio : 0;
+    });
+    function finishQDrag() {
+      if (!qDrag) return;
+      qDrag = false;
+      questionCard.classList.remove('dragging');
+      stampYes.style.opacity = 0; stampNo.style.opacity = 0;
+      if (Math.abs(qCurX) > 80) {
+        const right = qCurX > 0;
+        questionCard.style.transform = '';
+        if (inSummary) { right ? finishAndSync() : continueNextBatch(); }
+        else { pick(right ? 'Sim' : 'Não'); }
+      } else {
+        questionCard.style.transform = '';
+      }
+    }
+    questionCard.addEventListener('pointerup', finishQDrag);
+    questionCard.addEventListener('pointercancel', finishQDrag);
+
+    // Feedback card swipe: RIGHT = Next, LEFT = Send to PC for deeper explanation + Next
+    const swipeCard = document.getElementById('swipeCard');
+    const fbStampLeft = document.getElementById('fbStampLeft');
+    const fbStampRight = document.getElementById('fbStampRight');
+    let dragActive = false, startX = 0, curX = 0;
+
+    swipeCard.addEventListener('pointerdown', e => {
+      if (!inFeedback) return;
+      dragActive = true; startX = e.clientX; curX = 0;
+      swipeCard.classList.add('dragging');
+      swipeCard.setPointerCapture(e.pointerId);
+    });
+    swipeCard.addEventListener('pointermove', e => {
+      if (!dragActive) return;
+      curX = e.clientX - startX;
+      const rot = curX * 0.042;
+      const opacity = Math.max(0.35, 1 - Math.abs(curX) / 420);
+      swipeCard.style.transform = `translate3d(${curX}px, ${Math.abs(curX) * 0.06}px, 0) rotate(${rot}deg)`;
+      swipeCard.style.opacity = opacity;
+      const ratio = Math.min(1, Math.abs(curX) / 85);
+      fbStampRight.style.opacity = curX > 15 ? ratio : 0;
+      fbStampLeft.style.opacity = curX < -15 ? ratio : 0;
+    });
+    function finishDrag() {
+      if (!dragActive) return;
+      dragActive = false;
+      swipeCard.classList.remove('dragging');
+      fbStampLeft.style.opacity = 0;
+      fbStampRight.style.opacity = 0;
+      if (Math.abs(curX) > 85) {
+        const right = curX > 0;
+        const dir = right ? 1 : -1;
+        if (!right && activeCard) {
+          flagCurrentForPC("Arrastado p/ esquerda (explicar melhor no PC)");
+        }
+        swipeCard.style.transform = `translate3d(${dir * 520}px, 40px, 0) rotate(${dir * 22}deg)`;
+        swipeCard.style.opacity = '0';
+        setTimeout(() => renderCard(), 200);
+      } else {
+        swipeCard.style.transform = '';
+        swipeCard.style.opacity = '1';
+      }
+    }
+    swipeCard.addEventListener('pointerup', finishDrag);
+    swipeCard.addEventListener('pointercancel', finishDrag);
+
+    async function flagCurrentForPC(reason) {
+      if (!activeCard) return;
+      document.getElementById('fbFlagBadge').classList.add('show');
+      if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+      try {
+        await fetch('/api/srs/flag-pc', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic: activeCard.topic, question: activeCard.question, reason })
+        });
+      } catch {}
+    }
+
+    function renderQueue() {
+      const counts = {};
+      [...cards, ...allPool].forEach(c => { counts[c.topic] = (counts[c.topic] || 0) + 1; });
+      const el = document.getElementById('queueList');
+      const entries = Object.entries(counts);
+      let html = `<div class="q-row ${selectedTopic === '' ? 'selected' : ''}" onclick="selectTopic('')"><span>Todas (por urgência)</span><span class="rem">${cards.length + allPool.length}</span></div>`;
+      html += entries.map(([t, n]) => `<div class="q-row ${selectedTopic === t ? 'selected' : ''}" onclick="selectTopic('${t}')"><span>${t}</span><span class="rem">${n}</span></div>`).join('');
+      el.innerHTML = html;
+    }
+
+    function renderHeatmap() {
+      const act = { ...(serverStats.activity || {}), ...JSON.parse(localStorage.getItem('lh_local_act') || '{}') };
+      const hm = document.getElementById('heatmap');
+      const cells = [];
+      const today = new Date();
+      for (let i = 27; i >= 0; i--) {
+        const d = new Date(today); d.setDate(today.getDate() - i);
+        const key = d.toISOString().slice(0, 10);
+        const v = act[key] || 0;
+        const cls = v >= 15 ? 'l3' : v >= 6 ? 'l2' : v >= 1 ? 'l1' : '';
+        cells.push(`<div class="hm-cell ${cls}" title="${key}: ${v} revisões"></div>`);
+      }
+      hm.innerHTML = cells.join('');
+
+      const topics = Object.entries(serverStats.by_topic || {});
+      const rusty = topics.sort((a, b) => (a[1].last_reviewed || '').localeCompare(b[1].last_reviewed || ''))[0];
+      document.getElementById('rustNote').textContent = rusty
+        ? `Mais enferrujada: ${rusty[0]}`
+        : 'Revise hoje para acender seu mapa de consistência.';
+
+      const gam = serverStats.gamification || { streak: 0, freezes_left: 0 };
+      document.getElementById('streakVal').textContent = `${gam.streak}d`;
+      document.getElementById('freezeVal').textContent = `${gam.freezes_left}`;
+    }
+
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function renderCard() {
+      inFeedback = false;
+      activeCard = null;
+      swipeCard.style.transform = ''; swipeCard.style.opacity = '1';
+      questionCard.style.transform = '';
+      stampYes.style.opacity = 0; stampNo.style.opacity = 0;
+      document.getElementById('feedbackStage').classList.remove('show');
+      document.getElementById('questionView').classList.remove('hidden');
+      document.getElementById('fbFlagBadge').classList.remove('show');
+
+      const shownNum = Math.min(doneCount + 1, Math.max(1, totalBatch));
+      document.getElementById('counter').innerHTML = `${shownNum} <span>de ${totalBatch}</span>`;
+      document.getElementById('progressFill').style.width = `${Math.round((doneCount / Math.max(1, totalBatch)) * 100)}%`;
+      renderQueue();
+
+      const qView = document.getElementById('questionView');
+      const codeEl = document.getElementById('codeSnippet');
+      codeEl.classList.remove('show');
+      qView.classList.remove('code-full-active');
+      foundBugLines = new Set();
+
+      if (!cards.length) {
+        inSummary = true;
+        const swipeOnly = inputMode === 'swipe';
+        qView.classList.toggle('swipe-only-active', swipeOnly);
+        questionCard.classList.toggle('bool-swipeable', swipeOnly);
+        const hasMore = allPool.length > 0;
+        stampNo.textContent = hasMore ? '+10 CARDS' : 'REFAZER';
+        stampYes.textContent = 'OK';
+        document.querySelector('.bool-cue').innerHTML = `<span>← ${hasMore ? '+10 cards' : 'Refazer'}</span><span>OK · Enviar →</span>`;
+        document.getElementById('topicLabel').textContent = sessionMode === 'exam' ? 'Resultado Pré-Prova' : 'Meta da Rodada Batida';
+        const grade = ((firstTryOk / Math.max(1, totalBatch)) * 10).toFixed(1);
+        const pct = Math.round((firstTryOk / Math.max(1, totalBatch)) * 100);
+        document.getElementById('questionText').textContent = sessionMode === 'exam'
+          ? `Nota prevista: ${grade}/10 (${firstTryOk} de ${totalBatch} de primeira).`
+          : `${firstTryOk} de ${totalBatch} de primeira (${pct}%). ${missedTopics.length ? 'Reforço em: ' + [...new Set(missedTopics)].join(', ') + '.' : 'Zero erros!'}`;
+        const pill = document.getElementById('diffPill');
+        pill.textContent = sessionMode === 'exam' ? `${grade}/10` : '100%';
+        pill.dataset.diff = 'Fácil';
+        const wrap = document.getElementById('optionsWrap');
+        wrap.className = 'options bool-grid';
+        wrap.innerHTML =
+          `<button class="opt bool-opt" data-k="Não" onclick="continueNextBatch()">${hasMore ? '+10 cards' : 'Refazer'}</button>` +
+          `<button class="opt bool-opt" data-k="Sim" onclick="finishAndSync()">OK</button>`;
+        return;
+      }
+
+      inSummary = false;
+      stampNo.textContent = 'NÃO'; stampYes.textContent = 'SIM';
+      document.querySelector('.bool-cue').innerHTML = '<span>← Não</span><span>Sim →</span>';
+
+      const c = cards[0];
+      activeCard = c;
+      cardShownAt = Date.now();
+      const swipeOnly = c.type === 'bool' && inputMode === 'swipe';
+      qView.classList.toggle('swipe-only-active', swipeOnly);
+      questionCard.classList.toggle('bool-swipeable', swipeOnly);
+
+      document.getElementById('topicLabel').textContent = c.topic;
+      document.getElementById('questionText').textContent = c.question;
+      if (c.code) {
+        codeEl.textContent = c.code;
+        codeEl.classList.add('show');
+      }
+      const pill = document.getElementById('diffPill');
+      pill.textContent = c.missedOnce ? 'Reforço' : c.difficulty;
+      pill.dataset.diff = c.missedOnce ? 'Difícil' : c.difficulty;
+
+      const wrap = document.getElementById('optionsWrap');
+      wrap.className = c.type === 'bool' ? 'options bool-grid' : 'options';
+      activeOptMap = {};
+
+      if (c.type === 'bool') {
+        activeOptMap = { "Não": "Não", "Sim": "Sim" };
+        wrap.innerHTML =
+          `<button class="opt bool-opt" data-k="Não" onclick="pick('Não')">Não</button>` +
+          `<button class="opt bool-opt" data-k="Sim" onclick="pick('Sim')">Sim</button>`;
+      } else if (c.type === 'code_bug') {
+        // Full-screen interactive code editor: NO separate question card, tap 1 or 2 buggy lines directly!
+        qView.classList.add('code-full-active');
+        wrap.className = 'options code-full-wrap';
+        const targets = Array.isArray(c.correct) ? c.correct : [c.correct];
+        const rowsHtml = Object.entries(c.options).map(([ln, codeTxt]) => {
+          activeOptMap[ln] = ln;
+          const esc = codeTxt.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+          return `<button class="code-line-btn" data-k="${ln}" onclick="pick('${ln}')"><span class="ln">${ln}</span><code>${esc}</code></button>`;
+        }).join('');
+        wrap.innerHTML =
+          `<div class="code-editor-shell">` +
+            `<div class="code-editor-head">` +
+              `<span>${c.topic}</span>` +
+              `<span class="found-pill" id="bugProgress">${targets.length > 1 ? `0/${targets.length} erros` : 'Toque no erro'}</span>` +
+            `</div>` +
+            `<div class="code-editor-lines">${rowsHtml}</div>` +
+          `</div>` +
+          `<div class="inline-bug-fix" id="inlineBugFix"></div>`;
+      } else {
+        // Shuffle options every display so user never memorizes letter position!
+        const origKeys = Object.keys(c.options);
+        const shuffledOrig = shuffleArray(origKeys);
+        const displayLabels = ['A', 'B', 'C', 'D'];
+        wrap.innerHTML = shuffledOrig.map((origK, idx) => {
+          const shownK = displayLabels[idx] || origK;
+          activeOptMap[shownK] = origK;
+          return `<button class="opt" data-k="${shownK}" onclick="pick('${shownK}')"><span class="badge">${shownK}</span><span class="opt-txt">${c.options[origK]}</span></button>`;
+        }).join('');
+      }
+      speakCard(c);
+    }
+
+    function pick(shownChoice) {
+      const peek = cards[0];
+      if (!peek) return;
+
+      // Multi-bug code card: allow tapping 1st bug, highlight green, wait for 2nd bug!
+      if (peek.type === 'code_bug' && Array.isArray(peek.correct)) {
+        const targets = peek.correct.map(String);
+        if (targets.includes(String(shownChoice))) {
+          foundBugLines.add(String(shownChoice));
+          const btn = document.querySelector(`.code-line-btn[data-k="${shownChoice}"]`);
+          if (btn) btn.classList.add('found-bug');
+          const pill = document.getElementById('bugProgress');
+          if (pill) pill.textContent = `${foundBugLines.size}/${targets.length} erros`;
+          if (foundBugLines.size < targets.length) {
+            playCue(true);
+            const box = document.getElementById('inlineBugFix');
+            if (box) {
+              const exp = (peek.feedback && peek.feedback[String(shownChoice)]) || 'Bug encontrado!';
+              const fixLine = peek.fix_by_line && peek.fix_by_line[String(shownChoice)];
+              const escFix = fixLine ? fixLine.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch])) : '';
+              box.innerHTML = `<strong>✓ Erro encontrado!</strong> ${exp}` + (escFix ? `<pre>${escFix}</pre>` : '');
+              box.classList.add('show');
+            }
+            return; // Keep card open until all bugs are found!
+          }
+        }
+      }
+
+      const c = cards.shift();
+      const elapsedMs = Date.now() - cardShownAt;
+      const origChoice = activeOptMap[shownChoice] || shownChoice;
+      const targets = Array.isArray(c.correct) ? c.correct.map(String) : [String(c.correct)];
+      const ok = Array.isArray(c.correct)
+        ? targets.every(t => foundBugLines.has(t))
+        : (String(origChoice) === String(c.correct));
+      inFeedback = true;
+      playCue(ok);
+
+      // Update local activity heatmap immediately
+      const localAct = JSON.parse(localStorage.getItem('lh_local_act') || '{}');
+      const dayKey = new Date().toISOString().slice(0, 10);
+      localAct[dayKey] = (localAct[dayKey] || 0) + 1;
+      localStorage.setItem('lh_local_act', JSON.stringify(localAct));
+
+      const falseConfidence = !ok && elapsedMs < 3000;
+      if (ok) {
+        doneCount++;
+        combo++;
+        if (!c.missedOnce) firstTryOk++;
+      } else {
+        combo = 0;
+        c.missedOnce = true;
+        missedTopics.push(c.topic);
+        const reinsertAt = Math.min(2, cards.length);
+        cards.splice(reinsertAt, 0, c);
+      }
+      const cp = document.getElementById('comboPill');
+      cp.textContent = `${combo}x`;
+      cp.classList.toggle('show', combo >= 2);
+
+      // Notify backend SRS with response_ms (non-blocking; works offline)
+      if (!String(c.id).startsWith('demo-')) {
+        fetch('/api/srs/review', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: c.id, rating: ok ? 3 : 1, response_ms: elapsedMs })
+        }).catch(() => {});
+      }
+
+      // Find which displayed letter held the correct answer
+      const shownCorrect = Array.isArray(c.correct)
+        ? c.correct.join(' e ')
+        : (Object.entries(activeOptMap).find(([, v]) => v === c.correct)?.[0] || c.correct);
+      document.getElementById('questionView').classList.add('hidden');
+      swipeCard.className = `swipe-card ${ok ? 'ok' : 'err'}`;
+      const errLabel = c.type === 'code_bug'
+        ? (Array.isArray(c.correct) ? `Errou · Bugs nas linhas ${shownCorrect}` : `Errou · Bug na linha ${shownCorrect}`)
+        : `Errou · Era ${shownCorrect}`;
+      document.getElementById('fbStatus').textContent = ok ? 'Acertou' : errLabel;
+
+      let intervalLabel = 'Volta nesta sessão';
+      if (ok) {
+        if (c.missedOnce) intervalLabel = 'Volta amanhã';
+        else if (elapsedMs < 4000) intervalLabel = 'Rápido · 10+ dias';
+        else if (elapsedMs > 12000) intervalLabel = 'Com calma · 2 dias';
+        else intervalLabel = 'Volta em 4 dias';
+      }
+      document.getElementById('fbInterval').textContent = intervalLabel;
+      document.getElementById('fbText').textContent = (c.feedback && c.feedback[origChoice]) || c.answer || '';
+      const fixWrap = document.getElementById('fbFixWrap');
+      const fixCode = document.getElementById('fbFixCode');
+      if (c.fixed_code) {
+        fixCode.textContent = c.fixed_code;
+        fixWrap.classList.add('show');
+      } else {
+        fixWrap.classList.remove('show');
+      }
+
+      if (falseConfidence) {
+        const badge = document.getElementById('fbFlagBadge');
+        badge.textContent = 'Falsa confiança (<3s) · enviado p/ revisão no PC';
+        badge.classList.add('show');
+      }
+      document.getElementById('feedbackStage').classList.add('show');
+    }
+
+    async function finishAndSync() {
+      const report = {
+        at: new Date().toISOString(),
+        total: totalBatch,
+        first_try_ok: firstTryOk,
+        missed_topics: [...new Set(missedTopics)],
+      };
+      const pending = JSON.parse(localStorage.getItem('lh_pending_reports') || '[]');
+      pending.push(report);
+      let synced = false;
+      if (navigator.onLine) {
+        try {
+          const res = await fetch('/api/srs/session-report', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reports: pending })
+          });
+          if (res.ok) { localStorage.removeItem('lh_pending_reports'); synced = true; }
+        } catch {}
+
+        // Direct GitHub private-repo sync when running on iPhone / GitHub Pages (PC off!)
+        const tok = localStorage.getItem('lh_gh_token');
+        if (!synced && tok) {
+          try {
+            const apiUrl = `https://api.github.com/repos/${GH_REPO}/contents/geral/relatorios-revisao.md`;
+            const hdrs = { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github+json' };
+            let prevText = '# Relatórios de Revisão Espaçada\n\n';
+            let sha = undefined;
+            const cur = await fetch(apiUrl, { headers: hdrs });
+            if (cur.ok) {
+              const meta = await cur.json();
+              sha = meta.sha;
+              prevText = decodeURIComponent(escape(atob((meta.content || '').replace(/\n/g, ''))));
+            }
+            const lines = pending.map(r => {
+              const ts = String(r.at || '').slice(0, 16).replace('T', ' ');
+              const missed = (r.missed_topics && r.missed_topics.length) ? r.missed_topics.join(', ') : 'nenhum';
+              return `- [${ts}] **${r.first_try_ok}/${r.total}** de primeira (iPhone) · reforço em: ${missed}\n`;
+            }).join('');
+            const updatedB64 = btoa(unescape(encodeURIComponent(prevText + lines)));
+            const putRes = await fetch(apiUrl, {
+              method: 'PUT',
+              headers: { ...hdrs, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ message: 'docs(revisao): sync mobile session report', content: updatedB64, ...(sha ? { sha } : {}) })
+            });
+            if (putRes.ok) { localStorage.removeItem('lh_pending_reports'); synced = true; }
+          } catch {}
+        }
+      }
+      if (!synced) localStorage.setItem('lh_pending_reports', JSON.stringify(pending));
+      inSummary = false;
+      document.getElementById('questionView').classList.remove('swipe-only-active');
+      questionCard.classList.remove('bool-swipeable');
+      document.getElementById('topicLabel').textContent = synced ? 'Relatório enviado' : 'Salvo offline';
+      document.getElementById('questionText').textContent = synced
+        ? 'Progresso salvo no Obsidian e commitado no Git!'
+        : 'Sem Wi-Fi agora — guardado no aparelho para sincronizar depois.';
+      document.getElementById('optionsWrap').innerHTML =
+        `<button class="opt bool-opt" style="grid-column:span 2" onclick="loadDeck(false)">Nova rodada</button>`;
+    }
+
+    function toggleDrawer(open) {
+      document.getElementById('drawer').classList.toggle('open', open);
+      document.getElementById('backdrop').classList.toggle('open', open);
+    }
+    function selectTopic(t) { selectedTopic = t; toggleDrawer(false); loadDeck(false); }
+    function setSessionMode(m) {
+      sessionMode = m;
+      document.getElementById('modeBusBtn').classList.toggle('active', m === 'bus');
+      document.getElementById('modeCodeBtn').classList.toggle('active', m === 'code');
+      document.getElementById('modeExamBtn').classList.toggle('active', m === 'exam');
+      toggleDrawer(false);
+      loadDeck(false);
+    }
+
+    function pickPace(p) {
+      calPace = p;
+      document.querySelectorAll('[data-pace]').forEach(b => b.classList.toggle('active', b.dataset.pace === p));
+      const names = { light: 'Leve (Correria)', auto: 'Automático', unlimited: 'Sem Limite' };
+      document.getElementById('paceVal').textContent = names[p] || p;
+    }
+
+    function pickStars(n) {
+      calStars = n;
+      document.getElementById('starVal').textContent = `${n}/5`;
+      document.querySelectorAll('.star-btn').forEach(b => b.classList.toggle('lit', Number(b.dataset.s) <= n));
+    }
+
+    function pickFbLen(fl) {
+      calFbLen = fl;
+      document.querySelectorAll('[data-fl]').forEach(b => b.classList.toggle('active', b.dataset.fl === fl));
+    }
+
+    function pickCodeRatio(cr) {
+      calCodeRatio = cr;
+      document.querySelectorAll('[data-cr]').forEach(b => b.classList.toggle('active', b.dataset.cr === cr));
+    }
+
+    function openCheckin() {
+      toggleDrawer(false);
+      document.getElementById('questionView').classList.add('hidden');
+      document.getElementById('feedbackStage').classList.remove('show');
+      pickStars(calStars);
+      pickPace(calPace);
+      pickCodeRatio(calCodeRatio);
+      pickFbLen(calFbLen);
+      updateCheckinLabels();
+      document.getElementById('checkinStage').classList.add('show');
+    }
+
+    function closeCheckin() {
+      document.getElementById('checkinStage').classList.remove('show');
+      renderCard();
+    }
+
+    function updateCheckinLabels() {
+      const v = Number(document.getElementById('volSlider').value);
+      const d = Number(document.getElementById('diffSlider').value);
+      const vLabels = { '-2': 'Bem menos', '-1': 'Um pouco menos', '0': 'Auto (pelo seu ritmo)', '1': 'Um pouco mais', '2': 'Bem mais' };
+      const dLabels = { '-2': 'Muito fácil (espaçar +)', '-1': 'Um pouco fácil', '0': 'Na medida', '1': 'Um pouco difícil', '2': 'Muito difícil (revisar +)' };
+      document.getElementById('volVal').textContent = vLabels[String(v)] || 'Auto';
+      document.getElementById('diffVal').textContent = dLabels[String(d)] || 'Na medida';
+    }
+
+    async function saveCheckin() {
+      const vol = Number(document.getElementById('volSlider').value);
+      const diff = Number(document.getElementById('diffSlider').value);
+      const note = document.getElementById('checkinNote').value.trim();
+      try {
+        await fetch('/api/srs/tuning', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pace_mode: calPace, volume_bias: vol, difficulty_slider: diff,
+            code_ratio: calCodeRatio, feedback_length: calFbLen, stars: calStars, note
+          })
+        });
+      } catch {}
+      document.getElementById('checkinNote').value = '';
+      document.getElementById('checkinStage').classList.remove('show');
+      loadDeck(false);
+    }
+
+    function saveGhToken() {
+      const tok = document.getElementById('ghTokenInput').value.trim();
+      if (tok) {
+        localStorage.setItem('lh_gh_token', tok);
+        document.getElementById('ghTokenInput').value = '';
+        document.getElementById('ghStatus').textContent = 'Token salvo localmente no aparelho.';
+      }
+    }
+
+    async function syncFromGitHub() {
+      const tok = localStorage.getItem('lh_gh_token');
+      const st = document.getElementById('ghStatus');
+      if (!tok) { st.textContent = 'Cole e salve seu GitHub Token primeiro.'; return; }
+      st.textContent = 'Sincronizando com GitHub privado...';
+      try {
+        const res = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/srs_cards.json`, {
+          headers: { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github.raw+json' }
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const list = await res.json();
+        if (Array.isArray(list)) {
+          localStorage.setItem('lh_cached_cards', JSON.stringify(list));
+          st.textContent = `Sincronizado! ${list.length} card(s) baixados para uso offline.`;
+          loadDeck(false);
+        }
+      } catch (e) {
+        st.textContent = 'Sem cards ainda no repo ou erro de rede (' + e.message + ').';
+      }
+    }
+    function adjustScale(delta) {
+      const next = delta === 0 ? 1 : Math.min(1.4, Math.max(0.85, 1 + delta));
+      document.documentElement.style.setProperty('--font-scale', next);
+      localStorage.setItem('lh_font_scale', next);
+    }
+    function setTheme(t) {
+      document.body.dataset.theme = t;
+      localStorage.setItem('lh_theme', t);
+      document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('active', b.dataset.t === t));
+    }
+    function toggleDyslexia() {
+      const next = document.body.dataset.dyslexia === 'on' ? 'off' : 'on';
+      document.body.dataset.dyslexia = next;
+      localStorage.setItem('lh_dyslexia', next);
+      document.getElementById('dyslexiaBtn').classList.toggle('active', next === 'on');
+    }
+    function setInputMode(mode) {
+      inputMode = mode;
+      localStorage.setItem('lh_input_mode', mode);
+      document.getElementById('modeSwipeBtn').classList.toggle('active', mode === 'swipe');
+      document.getElementById('modeBtnBtn').classList.toggle('active', mode === 'buttons');
+      if (!inFeedback && (cards.length || inSummary)) renderCard();
+    }
+    function toggleAudio() {
+      audioOn = !audioOn;
+      localStorage.setItem('lh_audio', audioOn ? 'on' : 'off');
+      document.getElementById('audioBtn').textContent = `Áudio: ${audioOn ? 'On' : 'Off'}`;
+      document.getElementById('audioBtn').classList.toggle('active', audioOn);
+    }
+    function toggleSound() {
+      soundOn = !soundOn;
+      localStorage.setItem('lh_sound', soundOn ? 'on' : 'off');
+      document.getElementById('soundBtn').textContent = `Som/Haptic: ${soundOn ? 'On' : 'Off'}`;
+      document.getElementById('soundBtn').classList.toggle('active', soundOn);
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    // Init saved preferences
+    const savedScale = localStorage.getItem('lh_font_scale');
+    if (savedScale) document.documentElement.style.setProperty('--font-scale', savedScale);
+    setTheme(localStorage.getItem('lh_theme') || 'dark');
+    if (localStorage.getItem('lh_dyslexia') === 'on') toggleDyslexia();
+    document.getElementById('audioBtn').textContent = `Áudio: ${audioOn ? 'On' : 'Off'}`;
+    document.getElementById('audioBtn').classList.toggle('active', audioOn);
+    document.getElementById('soundBtn').textContent = `Som/Haptic: ${soundOn ? 'On' : 'Off'}`;
+    document.getElementById('soundBtn').classList.toggle('active', soundOn);
+    document.getElementById('modeSwipeBtn').classList.toggle('active', inputMode === 'swipe');
+    document.getElementById('modeBtnBtn').classList.toggle('active', inputMode === 'buttons');
+
+    loadDeck(false);
+  </script>
+</body>
+</html>
