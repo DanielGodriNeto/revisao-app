@@ -958,38 +958,15 @@
       if (!activeCard) return;
       document.getElementById('fbFlagBadge').classList.add('show');
       if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
-      let sent = false;
-      try {
-        const res = await fetch('/api/srs/flag-pc', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ topic: activeCard.topic, question: activeCard.question, reason })
-        });
-        if (res.ok) sent = true;
-      } catch {}
-
-      const tok = localStorage.getItem('lh_gh_token');
-      if (!sent && tok && navigator.onLine) {
-        try {
-          const apiUrl = `https://api.github.com/repos/${GH_REPO}/contents/geral/duvidas-pc.md`;
-          const hdrs = { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github+json' };
-          let prevText = '# Fila de Reparo (Travei no Celular)\n\n';
-          let sha = undefined;
-          const cur = await fetch(apiUrl, { headers: hdrs });
-          if (cur.ok) {
-            const meta = await cur.json();
-            sha = meta.sha;
-            prevText = decodeURIComponent(escape(atob((meta.content || '').replace(/\n/g, ''))));
-          }
-          const ts = new Date().toISOString().slice(0, 16).replace('T', ' ');
-          const line = `- [ ] [${ts}] (\`${activeCard.topic}\`) **${reason}:** ${activeCard.question}\n`;
-          const updatedB64 = btoa(unescape(encodeURIComponent(prevText + line)));
-          await fetch(apiUrl, {
-            method: 'PUT',
-            headers: { ...hdrs, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ message: 'docs(revisao): flag mobile concept for PC repair', content: updatedB64, ...(sha ? { sha } : {}) })
-          });
-        } catch {}
-      }
+      // Batch locally — sent all together in ONE single commit when finishing the session!
+      const flags = JSON.parse(localStorage.getItem('lh_pending_flags') || '[]');
+      flags.push({
+        at: new Date().toISOString().slice(0, 16).replace('T', ' '),
+        topic: activeCard.topic,
+        question: activeCard.question,
+        reason,
+      });
+      localStorage.setItem('lh_pending_flags', JSON.stringify(flags));
     }
 
     function renderQueue() {
@@ -1298,6 +1275,31 @@
             });
             if (putRes.ok) { localStorage.removeItem('lh_pending_reports'); synced = true; }
           } catch {}
+
+          // Batch ALL flagged PC doubts from the whole session into 1 single commit
+          const pendingFlags = JSON.parse(localStorage.getItem('lh_pending_flags') || '[]');
+          if (pendingFlags.length) {
+            try {
+              const fUrl = `https://api.github.com/repos/${GH_REPO}/contents/geral/duvidas-pc.md`;
+              const hdrs = { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github+json' };
+              let prevF = '# Fila de Reparo (Travei no Celular)\n\n';
+              let fSha = undefined;
+              const curF = await fetch(fUrl, { headers: hdrs });
+              if (curF.ok) {
+                const m = await curF.json();
+                fSha = m.sha;
+                prevF = decodeURIComponent(escape(atob((m.content || '').replace(/\n/g, ''))));
+              }
+              const fLines = pendingFlags.map(f => `- [ ] [${f.at}] (\`${f.topic}\`) **${f.reason}:** ${f.question}\n`).join('');
+              const fB64 = btoa(unescape(encodeURIComponent(prevF + fLines)));
+              const fPut = await fetch(fUrl, {
+                method: 'PUT',
+                headers: { ...hdrs, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: `docs(revisao): batch ${pendingFlags.length} concept(s) for PC review`, content: fB64, ...(fSha ? { sha: fSha } : {}) })
+              });
+              if (fPut.ok) localStorage.removeItem('lh_pending_flags');
+            } catch {}
+          }
         }
       }
       if (!synced) localStorage.setItem('lh_pending_reports', JSON.stringify(pending));
