@@ -792,6 +792,7 @@
 
     async function loadDeck(appendMore = false) {
       let fetched = [];
+      let loadedFromServer = false;
       try {
         const qs = new URLSearchParams();
         if (selectedTopic) qs.set('topic', selectedTopic);
@@ -809,9 +810,16 @@
           fetched = (data.due || []).filter(c => c.options && Object.keys(c.options).length >= 2);
           localStorage.setItem('lh_cached_cards', JSON.stringify(fetched));
           localStorage.setItem('lh_cached_stats', JSON.stringify(serverStats));
+          loadedFromServer = true;
         }
-      } catch {
-        fetched = JSON.parse(localStorage.getItem('lh_cached_cards') || '[]');
+      } catch {}
+
+      if (!loadedFromServer) {
+        const cached = JSON.parse(localStorage.getItem('lh_cached_cards') || '[]');
+        fetched = cached.filter(c =>
+          (!selectedTopic || c.topic === selectedTopic) &&
+          (sessionMode !== 'code' || c.type === 'code' || c.type === 'code_bug')
+        );
         serverStats = JSON.parse(localStorage.getItem('lh_cached_stats') || '{"by_topic":{},"activity":{}}');
       }
 
@@ -942,12 +950,38 @@
       if (!activeCard) return;
       document.getElementById('fbFlagBadge').classList.add('show');
       if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+      let sent = false;
       try {
-        await fetch('/api/srs/flag-pc', {
+        const res = await fetch('/api/srs/flag-pc', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ topic: activeCard.topic, question: activeCard.question, reason })
         });
+        if (res.ok) sent = true;
       } catch {}
+
+      const tok = localStorage.getItem('lh_gh_token');
+      if (!sent && tok && navigator.onLine) {
+        try {
+          const apiUrl = `https://api.github.com/repos/${GH_REPO}/contents/geral/duvidas-pc.md`;
+          const hdrs = { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github+json' };
+          let prevText = '# Fila de Reparo (Travei no Celular)\n\n';
+          let sha = undefined;
+          const cur = await fetch(apiUrl, { headers: hdrs });
+          if (cur.ok) {
+            const meta = await cur.json();
+            sha = meta.sha;
+            prevText = decodeURIComponent(escape(atob((meta.content || '').replace(/\n/g, ''))));
+          }
+          const ts = new Date().toISOString().slice(0, 16).replace('T', ' ');
+          const line = `- [ ] [${ts}] (\`${activeCard.topic}\`) **${reason}:** ${activeCard.question}\n`;
+          const updatedB64 = btoa(unescape(encodeURIComponent(prevText + line)));
+          await fetch(apiUrl, {
+            method: 'PUT',
+            headers: { ...hdrs, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: 'docs(revisao): flag mobile concept for PC repair', content: updatedB64, ...(sha ? { sha } : {}) })
+          });
+        } catch {}
+      }
     }
 
     function renderQueue() {
