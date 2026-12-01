@@ -865,13 +865,12 @@
     const questionCard = document.getElementById('questionCard');
     const stampYes = document.getElementById('stampYes');
     const stampNo = document.getElementById('stampNo');
-    let qDrag = false, qStartX = 0, qCurX = 0;
+    let qDrag = false, qStartX = 0, qCurX = 0, qStartT = 0;
 
     questionCard.addEventListener('pointerdown', e => {
-      if (inputMode !== 'swipe') return;
-      const canSwipe = !inFeedback && (inSummary || (cards.length && cards[0].type === 'bool'));
+      const canSwipe = !inFeedback && (inSummary || (inputMode === 'swipe' && cards.length && cards[0].type === 'bool'));
       if (!canSwipe) return;
-      qDrag = true; qStartX = e.clientX; qCurX = 0;
+      qDrag = true; qStartX = e.clientX; qCurX = 0; qStartT = Date.now();
       questionCard.classList.add('dragging');
       questionCard.setPointerCapture(e.pointerId);
     });
@@ -879,16 +878,17 @@
       if (!qDrag) return;
       qCurX = e.clientX - qStartX;
       questionCard.style.transform = `translate3d(${qCurX}px, 0, 0) rotate(${qCurX * 0.04}deg)`;
-      const ratio = Math.min(1, Math.abs(qCurX) / 85);
-      stampYes.style.opacity = qCurX > 15 ? ratio : 0;
-      stampNo.style.opacity = qCurX < -15 ? ratio : 0;
+      const ratio = Math.min(1, Math.abs(qCurX) / 55);
+      stampYes.style.opacity = qCurX > 12 ? ratio : 0;
+      stampNo.style.opacity = qCurX < -12 ? ratio : 0;
     });
     function finishQDrag() {
       if (!qDrag) return;
       qDrag = false;
       questionCard.classList.remove('dragging');
       stampYes.style.opacity = 0; stampNo.style.opacity = 0;
-      if (Math.abs(qCurX) > 80) {
+      const dt = Date.now() - qStartT;
+      if (Math.abs(qCurX) > 52 || (Math.abs(qCurX) > 30 && dt < 220)) {
         const right = qCurX > 0;
         questionCard.style.transform = '';
         if (inSummary) { right ? finishAndSync() : continueNextBatch(); }
@@ -904,11 +904,11 @@
     const swipeCard = document.getElementById('swipeCard');
     const fbStampLeft = document.getElementById('fbStampLeft');
     const fbStampRight = document.getElementById('fbStampRight');
-    let dragActive = false, startX = 0, curX = 0;
+    let dragActive = false, startX = 0, curX = 0, dragStartT = 0;
 
     swipeCard.addEventListener('pointerdown', e => {
       if (!inFeedback) return;
-      dragActive = true; startX = e.clientX; curX = 0;
+      dragActive = true; startX = e.clientX; curX = 0; dragStartT = Date.now();
       swipeCard.classList.add('dragging');
       swipeCard.setPointerCapture(e.pointerId);
     });
@@ -919,9 +919,9 @@
       const opacity = Math.max(0.35, 1 - Math.abs(curX) / 420);
       swipeCard.style.transform = `translate3d(${curX}px, ${Math.abs(curX) * 0.06}px, 0) rotate(${rot}deg)`;
       swipeCard.style.opacity = opacity;
-      const ratio = Math.min(1, Math.abs(curX) / 85);
-      fbStampRight.style.opacity = curX > 15 ? ratio : 0;
-      fbStampLeft.style.opacity = curX < -15 ? ratio : 0;
+      const ratio = Math.min(1, Math.abs(curX) / 55);
+      fbStampRight.style.opacity = curX > 12 ? ratio : 0;
+      fbStampLeft.style.opacity = curX < -12 ? ratio : 0;
     });
     function finishDrag() {
       if (!dragActive) return;
@@ -929,7 +929,8 @@
       swipeCard.classList.remove('dragging');
       fbStampLeft.style.opacity = 0;
       fbStampRight.style.opacity = 0;
-      if (Math.abs(curX) > 85) {
+      const dt = Date.now() - dragStartT;
+      if (Math.abs(curX) > 52 || (Math.abs(curX) > 30 && dt < 220)) {
         const right = curX > 0;
         const dir = right ? 1 : -1;
         if (!right && activeCard) {
@@ -937,7 +938,7 @@
         }
         swipeCard.style.transform = `translate3d(${dir * 520}px, 40px, 0) rotate(${dir * 22}deg)`;
         swipeCard.style.opacity = '0';
-        setTimeout(() => renderCard(), 200);
+        setTimeout(() => renderCard(), 160);
       } else {
         swipeCard.style.transform = '';
         swipeCard.style.opacity = '1';
@@ -1174,13 +1175,14 @@
         ? targets.every(t => foundBugLines.has(t))
         : (String(origChoice) === String(c.correct));
       inFeedback = true;
-      playCue(ok);
-
-      // Update local activity heatmap immediately
-      const localAct = JSON.parse(localStorage.getItem('lh_local_act') || '{}');
-      const dayKey = new Date().toISOString().slice(0, 10);
-      localAct[dayKey] = (localAct[dayKey] || 0) + 1;
-      localStorage.setItem('lh_local_act', JSON.stringify(localAct));
+      // Defer audio/haptics and storage so card transition renders in 0ms (no click lag!)
+      setTimeout(() => {
+        playCue(ok);
+        const localAct = JSON.parse(localStorage.getItem('lh_local_act') || '{}');
+        const dayKey = new Date().toISOString().slice(0, 10);
+        localAct[dayKey] = (localAct[dayKey] || 0) + 1;
+        localStorage.setItem('lh_local_act', JSON.stringify(localAct));
+      }, 0);
 
       const falseConfidence = !ok && elapsedMs < 3000;
       if (ok) {
@@ -1393,24 +1395,24 @@
       }
     }
 
-    async function syncFromGitHub() {
+    async function syncFromGitHub(silent = false) {
       const tok = localStorage.getItem('lh_gh_token');
       const st = document.getElementById('ghStatus');
-      if (!tok) { st.textContent = 'Cole e salve seu GitHub Token primeiro.'; return; }
-      st.textContent = 'Sincronizando com GitHub privado...';
+      if (!tok) { if (!silent) st.textContent = 'Cole e salve seu GitHub Token primeiro.'; return; }
+      if (!silent) st.textContent = 'Sincronizando com GitHub privado...';
       try {
-        const res = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/srs_cards.json`, {
+        const res = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/srs_cards.json?t=${Date.now()}`, {
           headers: { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github.raw+json' }
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const list = await res.json();
         if (Array.isArray(list)) {
           localStorage.setItem('lh_cached_cards', JSON.stringify(list));
-          st.textContent = `Sincronizado! ${list.length} card(s) baixados para uso offline.`;
+          st.textContent = `Sincronizado! ${list.length} card(s) prontos offline.`;
           loadDeck(false);
         }
       } catch (e) {
-        st.textContent = 'Sem cards ainda no repo ou erro de rede (' + e.message + ').';
+        if (!silent) st.textContent = 'Sem cards ainda no repo ou erro de rede (' + e.message + ').';
       }
     }
     function adjustScale(delta) {
@@ -1466,6 +1468,9 @@
     document.getElementById('modeBtnBtn').classList.toggle('active', inputMode === 'buttons');
 
     loadDeck(false);
+    if (localStorage.getItem('lh_gh_token') && navigator.onLine) {
+      syncFromGitHub(true);
+    }
   </script>
 </body>
 </html>
